@@ -1,0 +1,1001 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Candy Crush</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #f5d9ff, #c9b6ff);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            color: #4a2c82;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            height: 100vh;
+            max-height: 1005px;
+            display: flex;
+            flex-direction: column;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            overflow: hidden;
+            position: relative;
+        }
+
+        .header {
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(to right, #ff7ee7, #9d4edd);
+            color: white;
+            border-bottom: 3px solid #7b2cbf;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .balance-info {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 8px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 15px;
+            background: #f8f2ff;
+            border-bottom: 2px solid #e5d6ff;
+        }
+
+        .score-container, .timer-container, .stake-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .score, .timer, .stake {
+            font-weight: bold;
+            font-size: 18px;
+            color: #5a189a;
+        }
+
+        .label {
+            font-size: 12px;
+            color: #7b2cbf;
+        }
+
+        .game-board {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            grid-template-rows: repeat(6, 1fr);
+            gap: 4px;
+            padding: 10px;
+            background: linear-gradient(to bottom, #e0c3ff, #c9b6ff);
+            position: relative;
+        }
+
+        .candy {
+            width: 55px;
+            height: 55px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.16);
+            transition: transform 0.2s, opacity 0.2s;
+            background-size: cover;
+            background-position: center;
+        }
+
+        .candy.selected {
+            transform: scale(1.1);
+            box-shadow: 0 0 15px 5px rgba(255, 215, 0, 0.8);
+            z-index: 10;
+        }
+
+        .candy.matched {
+            animation: fadeOut 0.5s forwards;
+        }
+
+        @keyframes fadeOut {
+            to { opacity: 0; transform: scale(0); }
+        }
+
+        .controls {
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            background: linear-gradient(to right, #ff7ee7, #9d4edd);
+        }
+
+        button {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 25px;
+            background: white;
+            color: #5a189a;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: all 0.3s;
+        }
+
+        button:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .modal {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-content {
+            background: linear-gradient(to bottom right, #ff9ee0, #b185db);
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            max-width: 350px;
+            box-shadow: 0 15px 30px rgba(0, 0, 0, 0.4);
+            color: white;
+        }
+
+        .modal h2 {
+            margin-bottom: 20px;
+            font-size: 28px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .modal p {
+            margin-bottom: 25px;
+            font-size: 18px;
+            line-height: 1.5;
+        }
+
+        .stake-selector {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin: 20px 0;
+        }
+
+        .stake-option {
+            padding: 10px 15px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 15px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .stake-option.selected {
+            background: white;
+            color: #5a189a;
+            box-shadow: 0 0 15px rgba(255, 215, 0, 0.8);
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .particles {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .particle {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.8);
+            border-radius: 50%;
+            pointer-events: none;
+            opacity: 0;
+        }
+
+        @media (max-width: 450px) {
+            .candy {
+                width: 45px;
+                height: 45px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">Candy Crush</div>
+            <div class="balance-info">Balance: ₹<span id="balance">0.00</span></div>
+        </div>
+        
+        <div class="game-info">
+            <div class="score-container">
+                <div class="label">SCORE</div>
+                <div class="score" id="score">0</div>
+            </div>
+            <div class="timer-container">
+                <div class="label">TIME LEFT</div>
+                <div class="timer" id="timer">60s</div>
+            </div>
+            <div class="stake-container">
+                <div class="label">STAKE</div>
+                <div class="stake" id="stake">₹0</div>
+            </div>
+        </div>
+        
+        <div class="game-board" id="game-board">
+            <!-- Candies will be generated here -->
+        </div>
+        
+        <div class="controls">
+            <button id="shuffle-btn">Shuffle</button>
+            <button id="stake-btn">Change Stake</button>
+        </div>
+        
+        <div class="particles" id="particles"></div>
+        
+        <!-- Login Modal -->
+        <div class="modal" id="login-modal">
+            <div class="modal-content">
+                <h2>Login Required</h2>
+                <p>You need to login or sign up to play Candy Crush.</p>
+                <button id="login-btn">Go to Login</button>
+            </div>
+        </div>
+        
+        <!-- Stake Selection Modal -->
+        <div class="modal hidden" id="stake-modal">
+            <div class="modal-content">
+                <h2>Select Your Stake</h2>
+                <div class="stake-selector">
+                    <div class="stake-option" data-stake="2">₹2</div>
+                    <div class="stake-option" data-stake="5">₹5</div>
+                    <div class="stake-option" data-stake="10">₹10</div>
+                    <div class="stake-option" data-stake="20">₹20</div>
+                    <div class="stake-option" data-stake="50">₹50</div>
+                </div>
+                <p>Win: 2x your stake</p>
+                <button id="start-btn">Start Game</button>
+            </div>
+        </div>
+        
+        <!-- Result Modal -->
+        <div class="modal hidden" id="result-modal">
+            <div class="modal-content">
+                <h2 id="result-title">Game Over</h2>
+                <p id="result-message">You didn't reach the target score in time.</p>
+                <p id="result-amount">You won: ₹0</p>
+                <button id="play-again">Play Again</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Firebase configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyD0Ne46PQqmvUnsq89GUJlKfLpWvsHmtbk",
+            authDomain: "kimi-win-90b82.firebaseapp.com",
+            databaseURL: "https://kimi-win-90b82-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "kimi-win-90b82",
+            storageBucket: "kimi-win-90b82.firebasestorage.app",
+            messagingSenderId: "889222798634",
+            appId: "1:889222798634:web:86770b996003152f19d253"
+        };
+
+        // Initialize Firebase
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const database = firebase.database();
+
+        // Game variables
+        let selectedCandy = null;
+        let score = 0;
+        let timeLeft = 60;
+        let targetScore = 1000;
+        let gameInterval = null;
+        let timerInterval = null;
+        let currentStake = 0;
+        let userBalance = 0;
+        let userId = null;
+        let difficulty = 0;
+
+        // Candy types
+        const candyTypes = [
+            'red', 'orange', 'yellow', 'green', 'blue', 'purple'
+        ];
+
+        // Special candies (will be generated during gameplay)
+        const specialCandies = [
+            'redstriped', 'orangestriped', 'yellowstriped', 'greenstriped', 'bluestriped', 'purplestriped',
+            'colourbomb', 'fishcandy'
+        ];
+
+        // Sound effects
+        const sounds = {
+            click: new Audio('click.wav'),
+            move: new Audio('move.wav'),
+            striped: new Audio('striped candy.wav'),
+            crash: new Audio('crash.wav'),
+            music: new Audio('music.wav'),
+            decrease: new Audio('decrease.wav'),
+            increase: new Audio('increase.wav'),
+            error: new Audio('error.wav'),
+            timeup: new Audio('timeup.wav'),
+            timewarning: new Audio('timewarning.wav'),
+            shuffle: new Audio('shuffle.wav'),
+            alert: new Audio('alert.wav')
+        };
+
+        // Set volume for sounds
+        Object.values(sounds).forEach(sound => {
+            sound.volume = 0.6;
+        });
+
+        // DOM Elements
+        const gameBoard = document.getElementById('game-board');
+        const scoreDisplay = document.getElementById('score');
+        const timerDisplay = document.getElementById('timer');
+        const stakeDisplay = document.getElementById('stake');
+        const balanceDisplay = document.getElementById('balance');
+        const loginModal = document.getElementById('login-modal');
+        const stakeModal = document.getElementById('stake-modal');
+        const resultModal = document.getElementById('result-modal');
+        const loginBtn = document.getElementById('login-btn');
+        const startBtn = document.getElementById('start-btn');
+        const playAgainBtn = document.getElementById('play-again');
+        const shuffleBtn = document.getElementById('shuffle-btn');
+        const stakeBtn = document.getElementById('stake-btn');
+        const stakeOptions = document.querySelectorAll('.stake-option');
+        const particlesContainer = document.getElementById('particles');
+
+        // Check authentication state
+        function checkAuthState() {
+            const uid = localStorage.getItem('uid');
+            const email = localStorage.getItem('email');
+            
+            if (!uid || !email) {
+                showLoginModal();
+                return;
+            }
+
+            auth.onAuthStateChanged(user => {
+                if (!user) {
+                    showLoginModal();
+                } else {
+                    if (user.uid !== uid || user.email !== email) {
+                        localStorage.clear();
+                        showLoginModal();
+                    } else {
+                        // User is authenticated
+                        userId = user.uid;
+                        loginModal.classList.add('hidden');
+                        loadUserData(user.uid);
+                        showStakeModal();
+                    }
+                }
+            }, error => {
+                console.error("Auth state error:", error);
+                showLoginModal();
+            });
+        }
+
+        // Show login modal
+        function showLoginModal() {
+            loginModal.classList.remove('hidden');
+        }
+
+        // Show stake selection modal
+        function showStakeModal() {
+            stakeModal.classList.remove('hidden');
+        }
+
+        // Load user data from Firebase
+        function loadUserData(userId) {
+            const userRef = database.ref('appusers/' + userId);
+            
+            userRef.on('value', (snapshot) => {
+                const userData = snapshot.val();
+                
+                if (userData) {
+                    userBalance = userData.totalBalance || 0;
+                    balanceDisplay.textContent = userBalance.toFixed(2);
+                }
+            }, error => {
+                console.error("Database error:", error);
+            });
+        }
+
+        // Initialize game board
+        function initGameBoard() {
+            gameBoard.innerHTML = '';
+            
+            for (let row = 0; row < 6; row++) {
+                for (let col = 0; col < 8; col++) {
+                    const candy = document.createElement('div');
+                    candy.classList.add('candy');
+                    candy.dataset.row = row;
+                    candy.dataset.col = col;
+                    
+                    // Assign random candy type
+                    const randomType = candyTypes[Math.floor(Math.random() * candyTypes.length)];
+                    candy.style.backgroundImage = `url(${randomType}.png)`;
+                    candy.dataset.type = randomType;
+                    
+                    candy.addEventListener('click', () => selectCandy(candy));
+                    gameBoard.appendChild(candy);
+                }
+            }
+            
+            // Check for initial matches
+            setTimeout(checkAllMatches, 500);
+        }
+
+        // Select candy
+        function selectCandy(candy) {
+            sounds.click.play();
+            
+            if (!selectedCandy) {
+                // First selection
+                selectedCandy = candy;
+                candy.classList.add('selected');
+            } else {
+                // Second selection - try to swap
+                const selectedRow = parseInt(selectedCandy.dataset.row);
+                const selectedCol = parseInt(selectedCandy.dataset.col);
+                const targetRow = parseInt(candy.dataset.row);
+                const targetCol = parseInt(candy.dataset.col);
+                
+                // Check if candies are adjacent
+                const isAdjacent = 
+                    (Math.abs(selectedRow - targetRow) === 1 && selectedCol === targetCol) ||
+                    (Math.abs(selectedCol - targetCol) === 1 && selectedRow === targetRow);
+                
+                if (isAdjacent) {
+                    sounds.move.play();
+                    swapCandies(selectedCandy, candy);
+                } else {
+                    sounds.error.play();
+                }
+                
+                // Deselect regardless of whether swap was valid
+                selectedCandy.classList.remove('selected');
+                selectedCandy = null;
+            }
+        }
+
+        // Swap candies
+        function swapCandies(candy1, candy2) {
+            // Swap data attributes
+            const tempType = candy1.dataset.type;
+            candy1.dataset.type = candy2.dataset.type;
+            candy2.dataset.type = tempType;
+            
+            // Update visuals
+            candy1.style.backgroundImage = `url(${candy1.dataset.type}.png)`;
+            candy2.style.backgroundImage = `url(${candy2.dataset.type}.png)`;
+            
+            // Check for matches after swap
+            setTimeout(() => {
+                if (!checkMatches()) {
+                    // No matches found, swap back
+                    const tempType = candy1.dataset.type;
+                    candy1.dataset.type = candy2.dataset.type;
+                    candy2.dataset.type = tempType;
+                    
+                    candy1.style.backgroundImage = `url(${candy1.dataset.type}.png)`;
+                    candy2.style.backgroundImage = `url(${candy2.dataset.type}.png)`;
+                    
+                    sounds.error.play();
+                }
+            }, 300);
+        }
+
+        // Check for matches on the entire board
+        function checkAllMatches() {
+            if (checkMatches()) {
+                // If matches were found, check again after cascading
+                setTimeout(() => {
+                    cascadeCandies();
+                    setTimeout(checkAllMatches, 500);
+                }, 500);
+            }
+        }
+
+        // Check for matches and handle them
+        function checkMatches() {
+            let hasMatches = false;
+            const matchedCandies = new Set();
+            
+            // Check horizontal matches
+            for (let row = 0; row < 6; row++) {
+                for (let col = 0; col < 6; col++) {
+                    const candy1 = getCandyAt(row, col);
+                    const candy2 = getCandyAt(row, col + 1);
+                    const candy3 = getCandyAt(row, col + 2);
+                    
+                    if (candy1 && candy2 && candy3 &&
+                        candy1.dataset.type === candy2.dataset.type &&
+                        candy2.dataset.type === candy3.dataset.type) {
+                        
+                        matchedCandies.add(candy1);
+                        matchedCandies.add(candy2);
+                        matchedCandies.add(candy3);
+                        
+                        // Check for more than 3 in a row
+                        let nextCol = col + 3;
+                        while (nextCol < 8) {
+                            const nextCandy = getCandyAt(row, nextCol);
+                            if (nextCandy && nextCandy.dataset.type === candy1.dataset.type) {
+                                matchedCandies.add(nextCandy);
+                                nextCol++;
+                            } else {
+                                break;
+                            }
+                        }
+                        
+                        hasMatches = true;
+                    }
+                }
+            }
+            
+            // Check vertical matches
+            for (let col = 0; col < 8; col++) {
+                for (let row = 0; row < 4; row++) {
+                    const candy1 = getCandyAt(row, col);
+                    const candy2 = getCandyAt(row + 1, col);
+                    const candy3 = getCandyAt(row + 2, col);
+                    
+                    if (candy1 && candy2 && candy3 &&
+                        candy1.dataset.type === candy2.dataset.type &&
+                        candy2.dataset.type === candy3.dataset.type) {
+                        
+                        matchedCandies.add(candy1);
+                        matchedCandies.add(candy2);
+                        matchedCandies.add(candy3);
+                        
+                        // Check for more than 3 in a column
+                        let nextRow = row + 3;
+                        while (nextRow < 6) {
+                            const nextCandy = getCandyAt(nextRow, col);
+                            if (nextCandy && nextCandy.dataset.type === candy1.dataset.type) {
+                                matchedCandies.add(nextCandy);
+                                nextRow++;
+                            } else {
+                                break;
+                            }
+                        }
+                        
+                        hasMatches = true;
+                    }
+                }
+            }
+            
+            // Handle matched candies
+            if (hasMatches) {
+                sounds.crash.play();
+                
+                // Update score
+                score += matchedCandies.size * 10 * (1 + difficulty / 10);
+                scoreDisplay.textContent = Math.floor(score);
+                
+                // Create explosion effects
+                createExplosionEffects(matchedCandies);
+                
+                // Remove matched candies
+                matchedCandies.forEach(candy => {
+                    candy.classList.add('matched');
+                    candy.dataset.type = 'empty';
+                });
+                
+                // Cascade candies after a delay
+                setTimeout(cascadeCandies, 500);
+                
+                // Check if target score is reached
+                if (score >= targetScore) {
+                    endGame(true);
+                }
+            }
+            
+            return hasMatches;
+        }
+
+        // Cascade candies to fill empty spaces
+        function cascadeCandies() {
+            // Move candies down
+            for (let col = 0; col < 8; col++) {
+                for (let row = 5; row >= 0; row--) {
+                    const candy = getCandyAt(row, col);
+                    if (candy && candy.dataset.type === 'empty') {
+                        // Find the nearest candy above
+                        for (let aboveRow = row - 1; aboveRow >= 0; aboveRow--) {
+                            const aboveCandy = getCandyAt(aboveRow, col);
+                            if (aboveCandy && aboveCandy.dataset.type !== 'empty') {
+                                // Move the above candy down
+                                candy.dataset.type = aboveCandy.dataset.type;
+                                candy.style.backgroundImage = `url(${candy.dataset.type}.png)`;
+                                candy.classList.remove('matched');
+                                
+                                aboveCandy.dataset.type = 'empty';
+                                aboveCandy.style.backgroundImage = '';
+                                aboveCandy.classList.add('matched');
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            
+            // Fill top gaps with new candies
+            for (let col = 0; col < 8; col++) {
+                for (let row = 0; row < 6; row++) {
+                    const candy = getCandyAt(row, col);
+                    if (candy && candy.dataset.type === 'empty') {
+                        const randomType = candyTypes[Math.floor(Math.random() * candyTypes.length)];
+                        candy.dataset.type = randomType;
+                        candy.style.backgroundImage = `url(${randomType}.png)`;
+                        candy.classList.remove('matched');
+                        
+                        // Add entry animation
+                        candy.style.animation = 'none';
+                        setTimeout(() => {
+                            candy.style.animation = 'fadeIn 0.5s forwards';
+                        }, 10);
+                    }
+                }
+            }
+        }
+
+        // Get candy at specific position
+        function getCandyAt(row, col) {
+            return document.querySelector(`.candy[data-row="${row}"][data-col="${col}"]`);
+        }
+
+        // Create explosion effects for matched candies
+        function createExplosionEffects(matchedCandies) {
+            matchedCandies.forEach(candy => {
+                const rect = candy.getBoundingClientRect();
+                const count = 15 + Math.floor(Math.random() * 10);
+                
+                for (let i = 0; i < count; i++) {
+                    createParticle(
+                        rect.left + rect.width / 2,
+                        rect.top + rect.height / 2,
+                        candy.dataset.type
+                    );
+                }
+            });
+        }
+
+        // Create a single particle
+        function createParticle(x, y, color) {
+            const particle = document.createElement('div');
+            particle.classList.add('particle');
+            
+            // Set color based on candy type
+            const colorMap = {
+                red: '#ff4d4d',
+                orange: '#ff9d4d',
+                yellow: '#ffdd4d',
+                green: '#7eed56',
+                blue: '#4d92ff',
+                purple: '#be4dff'
+            };
+            
+            const baseColor = colorMap[color] || '#ffffff';
+            particle.style.background = baseColor;
+            
+            // Random size
+            const size = 3 + Math.random() * 5;
+            particle.style.width = `${size}px`;
+            particle.style.height = `${size}px`;
+            
+            // Set initial position
+            particle.style.left = `${x}px`;
+            particle.style.top = `${y}px`;
+            
+            // Random movement
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 1 + Math.random() * 3;
+            const dx = Math.cos(angle) * speed;
+            const dy = Math.sin(angle) * speed;
+            
+            // Add to container
+            particlesContainer.appendChild(particle);
+            
+            // Animate
+            let opacity = 1;
+            let progress = 0;
+            
+            const animate = () => {
+                progress += 0.016; // About 60fps
+                opacity = 1 - progress;
+                
+                if (opacity <= 0) {
+                    particlesContainer.removeChild(particle);
+                    return;
+                }
+                
+                particle.style.opacity = opacity;
+                particle.style.left = `${x + dx * progress * 60}px`;
+                particle.style.top = `${y + dy * progress * 60}px`;
+                
+                requestAnimationFrame(animate);
+            };
+            
+            requestAnimationFrame(animate);
+        }
+
+        // Start the game
+        function startGame() {
+            // Deduct stake from balance
+            userBalance -= currentStake;
+            balanceDisplay.textContent = userBalance.toFixed(2);
+            
+            // Update user balance in Firebase
+            updateUserBalance();
+            
+            // Reset game state
+            score = 0;
+            scoreDisplay.textContent = score;
+            
+            // Set time based on difficulty
+            timeLeft = 60 - (difficulty * 5);
+            if (timeLeft < 30) timeLeft = 30;
+            timerDisplay.textContent = `${timeLeft}s`;
+            
+            // Set target score based on difficulty
+            targetScore = 1000 + (difficulty * 500);
+            
+            // Initialize game board
+            initGameBoard();
+            
+            // Hide stake modal
+            stakeModal.classList.add('hidden');
+            
+            // Start timer
+            clearInterval(timerInterval);
+            timerInterval = setInterval(updateTimer, 1000);
+            
+            // Play background music
+            sounds.music.loop = true;
+            sounds.music.play();
+        }
+
+        // Update timer
+        function updateTimer() {
+            timeLeft--;
+            timerDisplay.textContent = `${timeLeft}s`;
+            
+            // Time warning
+            if (timeLeft === 10) {
+                sounds.timewarning.play();
+                timerDisplay.style.color = '#ff4d4d';
+            }
+            
+            // Time's up
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                endGame(false);
+            }
+        }
+
+        // End the game
+        function endGame(isWin) {
+            // Stop timers
+            clearInterval(timerInterval);
+            
+            // Stop music
+            sounds.music.pause();
+            sounds.music.currentTime = 0;
+            
+            // Play result sound
+            if (isWin) {
+                sounds.increase.play();
+                
+                // Calculate win amount
+                const winAmount = currentStake * 2;
+                userBalance += winAmount;
+                balanceDisplay.textContent = userBalance.toFixed(2);
+                
+                // Update user balance and history
+                updateUserBalance();
+                addGameHistory(true, winAmount);
+                
+                // Increase difficulty
+                difficulty += 2;
+                
+                // Show win message
+                document.getElementById('result-title').textContent = 'You Win!';
+                document.getElementById('result-message').textContent = `You reached the target score of ${targetScore} points!`;
+                document.getElementById('result-amount').textContent = `You won: ₹${winAmount}`;
+            } else {
+                sounds.timeup.play();
+                
+                // Update game history
+                addGameHistory(false, 0);
+                
+                // Decrease difficulty (but not below 0)
+                difficulty = Math.max(0, difficulty - 1);
+                
+                // Show loss message
+                document.getElementById('result-title').textContent = 'Time\'s Up!';
+                document.getElementById('result-message').textContent = `You didn't reach the target score of ${targetScore} points.`;
+                document.getElementById('result-amount').textContent = 'Try again to win!';
+            }
+            
+            // Show result modal
+            resultModal.classList.remove('hidden');
+        }
+
+        // Update user balance in Firebase
+        function updateUserBalance() {
+            if (userId) {
+                const userRef = database.ref('appusers/' + userId);
+                userRef.update({
+                    totalBalance: userBalance
+                });
+            }
+        }
+
+        // Add game history to Firebase
+        function addGameHistory(isWin, amount) {
+            if (userId) {
+                const historyRef = database.ref('appusers/' + userId + '/history');
+                const transactionId = generateTransactionId();
+                
+                const gameData = {
+                    timestamp: firebase.database.ServerValue.TIMESTAMP,
+                    game: 'candycrush',
+                    stake: currentStake,
+                    win: isWin,
+                    amount: amount,
+                    score: score,
+                    target: targetScore,
+                    transactionId: transactionId
+                };
+                
+                historyRef.push(gameData);
+            }
+        }
+
+        // Generate a random transaction ID
+        function generateTransactionId() {
+            return Math.random().toString(36).substring(2, 10).toUpperCase();
+        }
+
+        // Shuffle the board
+        function shuffleBoard() {
+            sounds.shuffle.play();
+            
+            // Collect all candy types
+            const types = [];
+            for (let row = 0; row < 6; row++) {
+                for (let col = 0; col < 8; col++) {
+                    const candy = getCandyAt(row, col);
+                    types.push(candy.dataset.type);
+                }
+            }
+            
+            // Shuffle the types
+            for (let i = types.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [types[i], types[j]] = [types[j], types[i]];
+            }
+            
+            // Apply shuffled types
+            let index = 0;
+            for (let row = 0; row < 6; row++) {
+                for (let col = 0; col < 8; col++) {
+                    const candy = getCandyAt(row, col);
+                    candy.dataset.type = types[index];
+                    candy.style.backgroundImage = `url(${types[index]}.png)`;
+                    index++;
+                }
+            }
+            
+            // Check for matches after shuffling
+            setTimeout(checkAllMatches, 500);
+        }
+
+        // Event Listeners
+        loginBtn.addEventListener('click', () => {
+            window.location.href = 'go:auth';
+        });
+
+        startBtn.addEventListener('click', () => {
+            if (currentStake > 0) {
+                sounds.click.play();
+                startGame();
+            } else {
+                sounds.error.play();
+            }
+        });
+
+        playAgainBtn.addEventListener('click', () => {
+            sounds.click.play();
+            resultModal.classList.add('hidden');
+            showStakeModal();
+        });
+
+        shuffleBtn.addEventListener('click', () => {
+            shuffleBoard();
+        });
+
+        stakeBtn.addEventListener('click', () => {
+            sounds.click.play();
+            showStakeModal();
+        });
+
+        stakeOptions.forEach(option => {
+            option.addEventListener('click', () => {
+                sounds.click.play();
+                
+                // Remove previous selection
+                stakeOptions.forEach(opt => opt.classList.remove('selected'));
+                
+                // Select current option
+                option.classList.add('selected');
+                
+                // Update current stake
+                currentStake = parseInt(option.dataset.stake);
+                stakeDisplay.textContent = `₹${currentStake}`;
+            });
+        });
+
+        // Initialize the game
+        document.addEventListener('DOMContentLoaded', () => {
+            checkAuthState();
+            
+            // Pre-select the minimum stake
+            stakeOptions[0].classList.add('selected');
+            currentStake = parseInt(stakeOptions[0].dataset.stake);
+            stakeDisplay.textContent = `₹${currentStake}`;
+        });
+    </script>
+</body>
+</html>
